@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <!-- user-scalable=no : évite le zoom par double-tap sur mobile -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b3a4a">
+  <meta name="description" content="Une petite île douce en pixel art, à vivre seul ou entre amis.">
+  <title>Perle d'Écume</title>
+  <!-- Icône de l'onglet et de l'écran d'accueil du téléphone -->
+  <link rel="icon" type="image/png" href="icons/icone-192.png">
+  <link rel="apple-touch-icon" href="icons/icone-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Le canvas où tout le jeu est dessiné -->
+  <canvas id="game"></canvas>
+
+  <!-- Noms et bulles de chat au-dessus des personnages -->
+  <div id="overlay"></div>
+
+  <!-- HUD : horloge (heure réelle) + infos de l'île en coop -->
+  <div id="hud" class="hidden">
+    <div id="clock-date"></div>
+    <div id="clock-time"></div>
+    <div id="room-info" class="hidden"></div>
+  </div>
+
+  <!-- Historique du chat -->
+  <div id="chat-log"></div>
+
+  <!-- Boîte de dialogue (PNJ, panneaux, objets inspectés) -->
+  <div id="dialog" class="hidden">
+    <div id="dialog-name" class="hidden"></div>
+    <div id="dialog-text"></div>
+    <div id="dialog-next">▼</div>
+  </div>
+
+  <!-- Jauge de timing (ricochets) -->
+  <div id="gauge" class="hidden">
+    <div id="gauge-label"></div>
+    <div id="gauge-bar"><div id="gauge-zone"></div><div id="gauge-cursor"></div></div>
+  </div>
+
+  <!-- Notifications éphémères ("+1 Coquillage") -->
+  <div id="toasts"></div>
+
+  <!-- Menu principal (touche Échap / M / bouton ☰) -->
+  <div id="menu" class="hidden">
+    <div id="menu-title" class="menu-title">Menu</div>
+    <ul id="menu-list" class="choice-list"></ul>
+  </div>
+
+  <!-- Sac (touche I / bouton 🎒) -->
+  <div id="inventory" class="hidden">
+    <div class="menu-title">🎒 Mon sac</div>
+    <div id="inv-grid"></div>
+    <div id="inv-info">
+      <div id="inv-name"></div>
+      <div id="inv-desc"></div>
+    </div>
+    <ul id="inv-actions" class="choice-list hidden"></ul>
+  </div>
+
+  <!-- Apparence (menu › Mon apparence) -->
+  <div id="wardrobe" class="hidden">
+    <div class="menu-title">👕 Mon apparence</div>
+    <div class="wardrobe-head">
+      <canvas id="wardrobe-preview" width="16" height="20"></canvas>
+      <div>
+        <p class="small-info">Touche l’aperçu pour le faire tourner.</p>
+        <div class="look-buttons">
+          <button id="wardrobe-random" class="soft" type="button">🎲 Au hasard</button>
+          <button id="wardrobe-done" class="soft" type="button">✔ Terminé</button>
+        </div>
+      </div>
+    </div>
+    <div id="wardrobe-rows" class="look-rows"></div>
+  </div>
+
+  <!-- Tableau des scores (concours de pêche, départ d'une course) -->
+  <div id="board" class="hidden">
+    <div id="board-title"></div>
+    <div id="board-rows"></div>
+  </div>
+
+  <!-- Course de crabes -->
+  <div id="race" class="hidden">
+    <div id="race-title"></div>
+    <canvas id="race-track" width="200" height="72"></canvas>
+    <div id="race-legend"></div>
+  </div>
+
+  <!-- Zone de saisie du chat (touche T / bouton 💬) -->
+  <div id="chat-box" class="hidden">
+    <input id="chat-input" type="text" maxlength="120" placeholder="Écris un message…" autocomplete="off">
+    <button id="chat-send" type="button">Envoyer</button>
+  </div>
+
+  <!-- Contrôles tactiles (affichés automatiquement sur mobile) -->
+  <div id="touch" class="hidden">
+    <div id="dpad">
+      <div class="dp up"></div>
+      <div class="dp left"></div>
+      <div class="dp center"></div>
+      <div class="dp right"></div>
+      <div class="dp down"></div>
+    </div>
+    <div id="buttons">
+      <div id="btn-b" class="tbtn">B</div>
+      <div id="btn-a" class="tbtn">A</div>
+    </div>
+    <div id="top-buttons">
+      <div id="btn-chat" class="tbtn small online-only">💬</div>
+      <div id="btn-emote" class="tbtn small">😊</div>
+      <div id="btn-bag" class="tbtn small">🎒</div>
+      <div id="btn-menu" class="tbtn small">☰</div>
+    </div>
+  </div>
+
+  <!-- Écran titre -->
+  <div id="title" class="hidden">
+    <canvas id="title-logo" width="100" height="48" role="img" aria-label="Perle d'Écume"></canvas>
+    <div id="title-prompt">Appuie pour commencer</div>
+  </div>
+  <button id="mute" type="button" title="Couper ou remettre le son" aria-label="Couper ou remettre le son">🔊</button>
+
+  <!-- Écran d'accueil -->
+  <div id="lobby" class="hidden">
+    <div class="lobby-card">
+      <h1>🐚 Perle d'Écume</h1>
+      <p class="subtitle">Une petite île douce, à vivre seul ou entre amis.</p>
+
+      <div class="lobby-profile">
+        <canvas id="lobby-preview" width="16" height="20"></canvas>
+        <div class="lobby-fields">
+          <label for="lobby-name">Ton prénom</label>
+          <input id="lobby-name" type="text" maxlength="12" placeholder="Ex. : Lou" autocomplete="off">
+          <div class="look-buttons">
+            <button id="lobby-dress" class="soft" type="button">👕 Changer d’apparence</button>
+            <button id="lobby-random" class="soft" type="button" title="Au hasard">🎲</button>
+          </div>
+        </div>
+      </div>
+      <div id="lobby-look" class="look-rows hidden"></div>
+
+      <button id="lobby-solo" class="big">🏝️ Jouer seul</button>
+
+      <div class="lobby-sep">ou avec des amis (2 à 4)</div>
+      <button id="lobby-resume" class="big hidden"></button>
+      <button id="lobby-create" class="big">✨ Créer une île en ligne</button>
+      <div class="join-row">
+        <input id="lobby-code" type="text" placeholder="Code (ex. PLAGE-4821)" autocomplete="off">
+        <button id="lobby-join">Rejoindre</button>
+      </div>
+      <p id="lobby-online-info" class="small-info"></p>
+      <button id="lobby-local" class="secondary hidden">🧪 Tester la coop dans 2 onglets (ce PC uniquement)</button>
+      <div id="lobby-status"></div>
+    </div>
+  </div>
+
+  <!-- type="module" : permet d'utiliser import/export entre nos fichiers JS -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

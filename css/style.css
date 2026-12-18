@@ -1,0 +1,661 @@
+/* =========================================================
+   Perle d'Écume — feuille de style
+   ========================================================= */
+
+:root {
+  --ink: #3b2f3f;        /* couleur des contours, reprise du pixel art */
+  --paper: #fff8ea;      /* fond des boîtes de texte */
+  --accent: #f0a35e;     /* orange doux */
+  --accent-2: #6bb8b0;   /* turquoise */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #2b3a4a;
+  /* Empêche le défilement / zoom / sélection de texte au toucher */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+}
+
+/* Le canvas est centré ; sa taille est calculée en JS (renderer.js).
+   image-rendering: pixelated garde des pixels nets quand on l'agrandit. */
+#game {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+.hidden { display: none !important; }
+
+/* ---------- HUD (horloge) ---------- */
+#hud {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 4px 12px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  text-align: center;
+  line-height: 1.15;
+}
+#clock-date { font-size: 13px; text-transform: capitalize; }
+#clock-time { font-size: 20px; font-weight: bold; }
+
+/* ---------- Boîte de dialogue ---------- */
+#dialog {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 24px));
+  min-height: 96px;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  padding: 18px 22px 22px;
+  font-size: 19px;
+  line-height: 1.45;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+}
+#dialog-name {
+  position: absolute;
+  top: -18px;
+  left: 18px;
+  background: var(--accent);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 1px 14px;
+  font-weight: bold;
+  font-size: 16px;
+}
+#dialog-next {
+  position: absolute;
+  right: 16px;
+  bottom: 6px;
+  font-size: 14px;
+  animation: bounce 0.8s infinite;
+  visibility: hidden;
+}
+#dialog-next.visible { visibility: visible; }
+@keyframes bounce { 50% { transform: translateY(3px); } }
+
+/* Sur mobile, la boîte remonte pour ne pas passer sous les boutons */
+body.touch #dialog { bottom: 190px; }
+
+/* ---------- Menu ---------- */
+#menu {
+  position: fixed;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  min-width: 260px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  padding: 12px 10px;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+}
+.menu-title {
+  font-weight: bold;
+  font-size: 20px;
+  text-align: center;
+  margin-bottom: 6px;
+}
+.choice-list { list-style: none; margin: 0; padding: 0; }
+.choice-list li {
+  padding: 8px 14px 8px 30px;
+  border-radius: 10px;
+  font-size: 18px;
+  position: relative;
+  cursor: pointer;
+}
+.choice-list li img {
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+.choice-list li.selected { background: #fde3c4; }
+.choice-list li.selected::before {
+  content: "▶";
+  position: absolute;
+  left: 10px;
+  font-size: 13px;
+  top: 12px;
+}
+.choice-list li.disabled { opacity: 0.45; }
+
+/* Ordre d'empilement : le dialogue passe au-dessus du sac et du menu */
+#dialog { z-index: 30; }
+#dialog-text { white-space: pre-line; } /* permet les classements sur plusieurs lignes */
+#menu, #inventory { z-index: 20; }
+#toasts { z-index: 40; }
+
+/* ---------- Sac ---------- */
+#inventory {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(380px, calc(100% - 20px), calc(100vh - 160px)); /* tient aussi en paysage */
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+}
+#inv-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.slot {
+  position: relative;
+  aspect-ratio: 1;
+  background: #f3e6cc;
+  border: 3px solid #e0cba4;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.slot.selected { border-color: var(--accent); background: #fde3c4; }
+.slot img {
+  width: 75%;
+  height: 75%;
+  image-rendering: pixelated;
+}
+.slot .count {
+  position: absolute;
+  right: 3px;
+  bottom: 0;
+  font-weight: bold;
+  font-size: 14px;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+}
+#inv-info {
+  min-height: 58px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border-top: 2px dashed #e0cba4;
+}
+#inv-name { font-weight: bold; font-size: 17px; }
+#inv-desc { font-size: 15px; }
+#inv-actions {
+  position: absolute;
+  right: -8px;
+  bottom: 70px;
+  min-width: 150px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Notifications ---------- */
+#toasts {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 3px 14px 3px 8px;
+  font-weight: bold;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  animation: pop 0.25s ease-out;
+  transition: opacity 0.5s;
+}
+.toast img { width: 28px; height: 28px; image-rendering: pixelated; }
+/* Sur mobile, les notifications passent sous l'horloge et les boutons du haut */
+body.touch #toasts { top: calc(max(10px, env(safe-area-inset-top)) + 64px); }
+.toast.fade { opacity: 0; }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+
+/* ---------- Contrôles tactiles ---------- */
+#touch .tbtn, #touch .dp {
+  background: rgba(255, 248, 234, 0.85);
+  border: 3px solid var(--ink);
+}
+#dpad {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: 150px;
+  height: 150px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  touch-action: none;
+}
+#dpad .dp { border-radius: 10px; }
+#dpad .up     { grid-column: 2; grid-row: 1; }
+#dpad .left   { grid-column: 1; grid-row: 2; }
+#dpad .center { grid-column: 2; grid-row: 2; border-radius: 4px; }
+#dpad .right  { grid-column: 3; grid-row: 2; }
+#dpad .down   { grid-column: 2; grid-row: 3; }
+/* Branche de la croix enfoncée */
+#dpad[data-dir="up"] .up,
+#dpad[data-dir="down"] .down,
+#dpad[data-dir="left"] .left,
+#dpad[data-dir="right"] .right { background: var(--accent); }
+
+#buttons {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(30px, env(safe-area-inset-bottom));
+  width: 160px;
+  height: 130px;
+}
+.tbtn {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: bold;
+  touch-action: none;
+}
+.tbtn.active { background: var(--accent) !important; transform: scale(0.94); }
+#btn-a { right: 0; top: 0; }
+#btn-b { left: 0; bottom: 0; }
+#top-buttons {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: 10px;
+  display: flex;
+  gap: 8px;
+}
+#top-buttons .tbtn {
+  position: static;
+  width: 50px;
+  height: 50px;
+  font-size: 22px;
+}
+body:not(.online) .online-only { display: none !important; }
+
+/* ---------- Infos de l'île (coop) ---------- */
+#room-info {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: bold;
+  color: #4f9a93;
+}
+
+/* ---------- Noms et bulles au-dessus des personnages ---------- */
+#overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ov {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.nametag {
+  background: rgba(59, 47, 63, 0.75);
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.bubble {
+  max-width: 220px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 3px 10px;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* ---------- Chat ---------- */
+#chat-log {
+  position: fixed;
+  left: 10px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 86px);
+  max-width: min(360px, 60vw);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 15;
+}
+.chat-line {
+  background: rgba(255, 248, 234, 0.9);
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 13px;
+  transition: opacity 1s;
+}
+.chat-line.old { opacity: 0; }
+#chat-box {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  display: flex;
+  gap: 8px;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 16px;
+  padding: 8px;
+  z-index: 35;
+}
+body.touch #chat-box { bottom: auto; top: 30%; }
+#chat-input {
+  flex: 1;
+  font: inherit;
+  font-size: 17px;
+  border: 2px solid #e0cba4;
+  border-radius: 10px;
+  padding: 6px 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ---------- Écran d'accueil ---------- */
+#lobby {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: rgba(43, 58, 74, 0.35); /* l'île de l'écran titre reste visible derrière */
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 12px;
+}
+#lobby.busy button, #lobby.busy input { pointer-events: none; opacity: 0.6; }
+.lobby-card {
+  width: min(440px, 100%);
+  margin: auto 0;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  padding: 18px 20px 20px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+  text-align: center;
+}
+.lobby-card h1 { margin: 0; font-size: 30px; }
+.subtitle { margin: 4px 0 14px; opacity: 0.8; }
+.lobby-profile {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  text-align: left;
+  margin-bottom: 14px;
+}
+#lobby-preview, #wardrobe-preview {
+  width: 80px;
+  height: 100px;
+  image-rendering: pixelated;
+  background: #cfe9b8;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+.lobby-fields { flex: 1; }
+.lobby-fields label, .swatch-label { font-weight: bold; font-size: 14px; display: block; margin: 4px 0 2px; }
+#lobby input, #lobby button {
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#lobby input {
+  width: 100%;
+  font-size: 17px;
+  border: 2px solid #e0cba4;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: #fff;
+}
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #e0cba4;
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.selected { box-shadow: 0 0 0 3px var(--ink); }
+#lobby button.big, #lobby-join, #lobby-local, #chat-send {
+  font-weight: bold;
+  font-size: 17px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 9px 14px;
+  background: var(--accent);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+#lobby button.big { width: 100%; margin-top: 8px; }
+#lobby-create, #lobby-resume { background: var(--accent-2) !important; }
+#lobby button:disabled, #lobby input:disabled { opacity: 0.45; cursor: not-allowed; }
+.join-row { display: flex; gap: 8px; margin-top: 8px; }
+.join-row input { flex: 1; text-transform: uppercase; }
+#lobby-local { width: 100%; margin-top: 10px; background: #fff; font-size: 14px; }
+.lobby-sep { margin: 16px 0 4px; font-size: 14px; opacity: 0.7; }
+.small-info { font-size: 13px; opacity: 0.8; margin: 8px 0 0; }
+#lobby-status { min-height: 22px; margin-top: 10px; font-weight: bold; }
+#lobby-status.error { color: #c25e52; }
+
+/* Téléphones étroits : boutons du haut plus petits pour ne pas cacher l'horloge */
+@media (max-width: 430px) {
+  #top-buttons { gap: 5px; right: 8px; }
+  #top-buttons .tbtn { width: 40px; height: 40px; font-size: 18px; border-width: 3px; }
+}
+
+/* ---------- Jauge de timing (ricochets) ---------- */
+#gauge {
+  position: fixed;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  width: min(320px, 80vw);
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 16px;
+  padding: 8px 14px 12px;
+  text-align: center;
+  font-weight: bold;
+  pointer-events: none;
+  z-index: 18;
+}
+#gauge-bar {
+  position: relative;
+  height: 20px;
+  margin-top: 6px;
+  background: #e0cba4;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  overflow: hidden;
+}
+/* ---------- Apparence ---------- */
+.look-rows { text-align: left; margin-bottom: 14px; }
+.look-row { padding: 2px 8px 6px; border-radius: 10px; }
+.look-row .swatch { width: 24px; height: 24px; }
+.look-row.selected { background: #ffe3c2; }
+.look-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+button.soft {
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.stepper { display: flex; align-items: center; gap: 8px; max-width: 300px; }
+.stepper span { flex: 1; text-align: center; font-size: 15px; }
+.stepper .step {
+  width: 38px;
+  height: 32px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+}
+#lobby-preview, #wardrobe-preview { cursor: pointer; }
+#wardrobe {
+  position: fixed;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}
+.wardrobe-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+#wardrobe-preview { width: 64px; height: 80px; }
+
+/* ---------- Concours et course ---------- */
+#board {
+  position: fixed;
+  left: 10px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 86px);
+  min-width: 150px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 4px 10px 6px;
+  font-size: 13px;
+  pointer-events: none;
+  z-index: 16;
+}
+#board-title { font-weight: bold; font-size: 16px; text-align: center; }
+.board-row { display: flex; justify-content: space-between; gap: 12px; }
+.board-row.me { font-weight: bold; color: #c25e52; }
+body.board-on #chat-log { top: calc(max(10px, env(safe-area-inset-top)) + 236px); }
+#race {
+  position: fixed;
+  left: 50%;
+  top: calc(5% + 88px);
+  transform: translateX(-50%);
+  width: min(440px, 94vw);
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 16px;
+  padding: 6px 10px 8px;
+  text-align: center;
+  font-weight: bold;
+  z-index: 18;
+}
+#race-track { width: 100%; image-rendering: pixelated; border: 3px solid var(--ink); border-radius: 8px; display: block; margin: 4px 0; }
+#race-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font-size: 12px; font-weight: normal; }
+#race-legend .me { font-weight: bold; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 5px; }
+body.racing #gauge { top: 5%; }
+
+#gauge-zone { position: absolute; top: 0; bottom: 0; background: #84c96c; }
+#gauge-cursor { position: absolute; top: 0; bottom: 0; width: 5px; margin-left: -2px; background: #c25e52; }
+
+/* Téléphone en paysage : le tableau passe à côté de l'horloge, pas sur la croix */
+@media (max-height: 430px) {
+  #board { left: 150px; top: max(10px, env(safe-area-inset-top)); }
+  body.board-on #chat-log { top: calc(max(10px, env(safe-area-inset-top)) + 86px); }
+}
+
+/* ---------- Écran titre ---------- */
+#title {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  cursor: pointer;
+  background: linear-gradient(rgba(43, 58, 74, 0.25), transparent 40%, rgba(43, 58, 74, 0.35));
+}
+#title-logo {
+  width: min(88vw, 600px, 125vh);
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.2));
+}
+#title-prompt {
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 8px 18px;
+  font-weight: bold;
+  font-size: 18px;
+  text-align: center;
+  animation: souffle 2s ease-in-out infinite;
+}
+@keyframes souffle { 50% { opacity: 0.55; } }
+#mute {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 60;
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  cursor: pointer;
+}
