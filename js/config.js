@@ -13,13 +13,13 @@
 // =========================================================
 
 export const firebaseConfig = {
-  apiKey: 'COLLE_TA_CLE_ICI',
-  authDomain: 'ton-projet.firebaseapp.com',
-  databaseURL: 'https://ton-projet-default-rtdb.europe-west1.firebasedatabase.app',
-  projectId: 'ton-projet',
-  storageBucket: 'ton-projet.appspot.com',
-  messagingSenderId: '000000000000',
-  appId: '1:000000000000:web:0000000000000000',
+  apiKey: 'AIzaSyD2BeeFV5CCCEw-ccs_uSiAOgR7wSIoAAU',
+  authDomain: 'perle-ecume.firebaseapp.com',
+  databaseURL: 'https://perle-ecume-default-rtdb.europe-west1.firebasedatabase.app',
+  projectId: 'perle-ecume',
+  storageBucket: 'perle-ecume.firebasestorage.app',
+  messagingSenderId: '958648095136',
+  appId: '1:958648095136:web:46385b4d802ed8dcdf94c5',
 };
 
 /** Vrai si la configuration a été remplie. */
