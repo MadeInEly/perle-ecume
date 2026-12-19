@@ -197,6 +197,7 @@ export class Network {
   }
 
   leave() {
+    this.leaving = true; // sinon, on se réannoncerait en voyant notre fiche disparaître
     clearInterval(this.heartbeat);
     return this.db.remove(this.path(`players/${this.uid}`));
   }
