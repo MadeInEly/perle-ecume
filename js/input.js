@@ -18,6 +18,7 @@ const KEY_BUTTONS = {
   Escape: 'menu', Tab: 'menu',
   KeyX: 'cancel', Backspace: 'cancel',
   KeyI: 'inventory',
+  KeyJ: 'notebook',
   KeyT: 'chat',
   // Touches 1 à 6 (rangée du haut) : émotes rapides
   Digit1: 'emote1', Digit2: 'emote2', Digit3: 'emote3', Digit4: 'emote4', Digit5: 'emote5', Digit6: 'emote6',
@@ -173,6 +174,6 @@ export function setupTouchControls(input) {
   // Bloque le menu contextuel (appui long) et le défilement de la page
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => {
-    if (!e.target.closest || !e.target.closest('input, #menu, #wardrobe')) e.preventDefault();
+    if (!e.target.closest || !e.target.closest('input, #menu, #wardrobe, #notebook-body')) e.preventDefault();
   }, { passive: false });
 }

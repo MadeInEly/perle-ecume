@@ -56,7 +56,7 @@ export class UI {
 
   /** Vrai si une fenêtre bloque les déplacements du joueur. */
   get busy() {
-    return this.dialogOpen || this.menuOpen || this.invOpen || this.chatOpen || !!this.wardrobe;
+    return this.dialogOpen || this.menuOpen || this.invOpen || this.chatOpen || !!this.wardrobe || (!!this.notebook && this.notebook.open);
   }
 
   // =================== Chat ===================
@@ -498,6 +498,7 @@ export class UI {
       if (input.consume('action') || input.consume('cancel')) this._advance();
       return;
     }
+    if (this.notebook && this.notebook.open) { this.notebook.handleInput(input); return; }
     const back = () => {
       const yes = input.consume('cancel') || input.consume('menu') || input.consume('inventory');
       if (yes) audio.sfx('retour');
@@ -547,6 +548,7 @@ export class UI {
   }
 
   update(dt) {
+    document.body.classList.toggle('window-open', this.busy); // l'onglet du carnet s'efface
     // Effet "machine à écrire"
     if (this.dialogOpen && this.typing) {
       this.shown += dt * TEXT_SPEED;

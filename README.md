@@ -6,8 +6,8 @@ au rythme de l'heure réelle. Il se joue **seul ou à 2-4 amis en ligne**.
 
 Tout est 100 % original : univers, personnages et graphismes dessinés en code.
 
-> 🎉 **Version actuelle : 1.0.** Les cinq étapes prévues sont terminées : l'île a maintenant
-> sa musique, ses sons et son écran titre.
+> 🎉 **Version actuelle : 1.1.** Nouveau : le carnet 📖 (défis du jour et album), les perles
+> et la boutique, enfin ouverte.
 
 👉 **Pour le mettre en ligne et jouer entre amis, suis le [GUIDE.md](GUIDE.md).**
 
@@ -22,6 +22,7 @@ Tout est 100 % original : univers, personnages et graphismes dessinés en code.
 | Courir | **Maj** maintenue | **B** maintenu |
 | Parler, ramasser, secouer un arbre, pêcher, donner un coup de filet | **Espace**, **E** ou Entrée | **A** |
 | Ouvrir le sac | **I** | **🎒** |
+| Ouvrir le carnet | **J** (ou un clic sur l'onglet 📖) | Onglet **📖**, à droite |
 | Annuler / passer | X ou Retour arrière | B |
 | Émotes | **1** à **6** (ou via le menu) | **😊** |
 | Écrire un message (coop) | **T**, puis Entrée pour envoyer | **💬** |
@@ -56,7 +57,14 @@ désactiver dans le menu › *Réglages*.
   cadeau l'attend.
 - **Quêtes du jour** 📜 : chaque habitant demande une chose par jour. Un « ! » jaune au-dessus
   de sa tête = il attend quelque chose ; vert = tu l'as dans ton sac. Les trois quêtes faites
-  donnent une carte au trésor. La liste est dans le menu › *Quêtes du jour*.
+  donnent une carte au trésor, et chacune 10 perles. La liste est dans le carnet › *Habitants*.
+- **Carnet et défis du jour** 📖 : l'onglet sur le côté montre trois défis, différents chaque
+  jour. Ils rapportent 10, 15 et 20 perles, plus 25 si les trois sont réussis. En coop, tout
+  le monde a les mêmes défis, mais chacun avance de son côté.
+- **Boutique** 🛍️ : « Le Coquillage », à l'est de la rivière. Tes perles y achètent des graines,
+  5 chapeaux et 8 meubles introuvables ailleurs (4 en vitrine, qui changent chaque jour).
+- **Album** : poissons, insectes, récoltes et trésors à compléter, avec un indice pour chaque case
+  vide. Une page complète donne 60 perles ; l'album entier, un casque de scaphandre.
 - **Le phare** 🏗️ : le chantier est au sud-ouest, au-dessus de la plage. Trois phases, des
   matériaux à apporter, et toute l'île peut participer. Une fois fini, il éclaire la nuit et la
   plage donne plus de trouvailles.
@@ -78,7 +86,7 @@ désactiver dans le menu › *Réglages*.
   zone verte pour l'encourager. En coop, les amis ont 20 secondes pour s'inscrire
   (menu › Rejoindre la course).
 - **Apparence** 👕 (menu › Mon apparence, ou écran d'accueil) : peau, coupe, tenue, chapeau,
-  lunettes… Deux chapeaux se gagnent : un au concours, un à la course.
+  lunettes… Trois chapeaux se gagnent (concours, course, album) et cinq s'achètent à la boutique.
 - **Musique et sons** 🎵 : la mélodie change selon l'heure et le lieu, et on entend les vagues
   ou la rivière quand on s'en approche. Volumes dans le menu › *Réglages* (flèches gauche et
   droite, ou action pour passer au cran suivant).
@@ -164,6 +172,9 @@ js/bugs.js        la vie des insectes sur l'île
 js/garden.js      le jardin : plantes, temps de pousse, dessins
 js/workshop.js    l'atelier : meubles et recettes
 js/quests.js      les quêtes du jour
+js/challenges.js  les défis du jour, les perles et l'album
+js/notebook.js    le carnet (onglet 📖)
+js/shop.js        la boutique : prix et vitrine du jour
 js/project.js     le phare : phases, matériaux, dessins
 js/treasure.js    la chasse au trésor : cachettes et indices
 js/house.js       les chambres : taille, papiers peints, sols
@@ -192,6 +203,11 @@ Même principe : une entrée dans `PLANTS` (`js/garden.js`) ou dans `FURNITURE`
 ### Ajouter une quête, régler le phare
 Une quête = une ligne dans `REQUESTS` (`js/quests.js`). Les quantités demandées pour le phare
 sont dans `PHASES` (`js/project.js`) : baisse-les si vous n'êtes que deux.
+
+### Ajouter un défi, changer les prix
+Un défi = une ligne dans `CHALLENGES` (`js/challenges.js`) ; les perles gagnées sont juste
+au-dessus. Pour la boutique : le prix des graines est dans `js/shop.js`, celui des meubles dans
+`js/workshop.js` (`price`), celui des chapeaux dans `js/look.js` (`price`).
 
 ### Ajuster les saisons et les chambres
 Les couleurs de chaque saison sont dans `SEASONS` (`js/seasons.js`). Pour un nouveau papier
@@ -233,3 +249,8 @@ image PNG de même taille (tuiles de 16×16, arbres de 24×32, personnages de 16
   - [x] Lot 4 : saisons, étoiles filantes, intérieur de maison
   - [x] Lot 5 : concours de pêche, course de crabes, apparence complète
 - [x] **5. Finitions** : musique et sons, écran titre, réglages, icône
+- [ ] **6. Nouvelles activités**, par lots :
+  - [x] Lot 6 : carnet, défis du jour, perles et boutique, album
+  - [ ] Lot 7 : course autour de l'île, boules de neige et ballons d'eau
+  - [ ] Lot 8 : cache-cache, poisson géant, trésor en morceaux
+  - [ ] Lot 9 : feu de camp, concert sur la plage

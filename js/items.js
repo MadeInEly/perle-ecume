@@ -200,6 +200,14 @@ ICON_DRAWERS.galet = (ctx) => {
   px(ctx, 4, 12, 8, 1, '#888da3');
 };
 
+// La perle n'est pas un objet du sac : elle sert de monnaie (carnet, boutique)
+ICON_DRAWERS.perle = (ctx) => {
+  circle(ctx, 8, 8, 5, '#e9eef8');
+  px(ctx, 5, 5, 3, 2, '#ffffff');
+  px(ctx, 9, 10, 2, 2, '#c3b5dc');
+  px(ctx, 7, 12, 3, 1, '#f3c1d4');
+};
+
 for (const id of Object.keys(PLANTS)) {
   ICON_DRAWERS[id] = (ctx) => drawProductIcon(ctx, id);
   ICON_DRAWERS['graine-' + id] = (ctx) => drawSeedIcon(ctx, id);
@@ -209,7 +217,7 @@ for (const id of Object.keys(FURNITURE)) ICON_DRAWERS[id] = (ctx) => drawFurnitu
 /** Crée toutes les icônes : { coquillage: canvas, ... } */
 export function buildItemIcons() {
   const icons = {};
-  for (const id of Object.keys(ITEMS)) {
+  for (const id of [...Object.keys(ITEMS), 'perle']) {
     const c = document.createElement('canvas');
     c.width = TILE;
     c.height = TILE;

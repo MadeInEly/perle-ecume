@@ -76,11 +76,7 @@ export const BUILDINGS = [
   },
   {
     id: 'boutique', type: 'shop', x: 23, y: 9, w: 4, h: 3, roof: 'teal',
-    name: 'Boutique « Le Coquillage »',
-    lines: [
-      'La boutique est fermée pour le moment.',
-      'Une pancarte indique : « Ouverture très bientôt ! »',
-    ],
+    name: 'Boutique « Le Coquillage »', // voir shop.js
   },
   {
     id: 'maison-bleue', type: 'house', x: 31, y: 15, w: 4, h: 3, roof: 'blue',

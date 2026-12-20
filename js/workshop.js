@@ -5,7 +5,8 @@
 // tout seul dans le menu de l'établi et dans le sac.
 //   needs : ingrédients { identifiant de l'objet : quantité }
 //   kind  : 'meuble', 'deco' ou 'saison' (page du menu), 'tresor' (ne se fabrique
-//           pas : on le trouve en creusant) ou 'prix' (à gagner, voir events.js)
+//           pas : on le trouve en creusant), 'prix' (à gagner, voir events.js)
+//           ou 'boutique' (en vente contre des perles : price, voir shop.js)
 //   flat  : posé à plat (on marche dessus), comme un tapis
 //   glow  : éclaire la nuit
 //   art   : dessin, 1 caractère = 1 pixel (16×16 maximum, en gardant
@@ -109,6 +110,40 @@ export const FURNITURE = {
     name: 'Tapis de nuit', desc: 'Un morceau de ciel à poser au pied du lit.',
     kind: 'saison', needs: { eclat: 2, algue: 2 }, flat: true,
     art: ['yyyyyyyyyyyyyy', 'yzzzzzzzzzzzzy', 'yzzyzzzzzzyzzy', 'yzzzzzyyzzzzzy', 'yzzzzyyyyzzzzy', 'yzzzyyyyyyzzzy', 'yzzzzyyyyzzzzy', 'yzzzzzyyzzzzzy', 'yzzyzzzzzzyzzy', 'yzzzzzzzzzzzzy', 'yyyyyyyyyyyyyy'],
+  },
+
+  // --- En vente à la boutique ---
+  fauteuil: {
+    name: 'Fauteuil moelleux', desc: 'On s’y assoit cinq minutes, on se relève deux heures plus tard.', kind: 'boutique', price: 80,
+    art: ['..cccccccc..', '.cvvvvvvvvc.', '.cvcvvvvcvc.', '.cvvvvvvvvc.', '.cvcvvvvcvc.', 'cccvvvvvvccc', 'cvcccccccccv', 'cvcvvvvvvccv', 'cvcvvvvvvccv', 'cccccccccccc', 'cccccccccccc', '.ww......ww.'],
+  },
+  phonographe: {
+    name: 'Phonographe', desc: 'Son pavillon a la forme d’une fleur. Il connaît toutes les chansons de marins.', kind: 'boutique', price: 120,
+    art: ['.yyyy.......', 'yoooyyy.....', 'yooooyyyy...', 'yoooyyy.yy..', '.yyyy....y..', '.........y..', '..dddddd.y..', '.dkkkkkkdy..', 'wwwwwwwwwwww', 'wllllllllllw', 'wllwyywllllw', 'wwwwwwwwwwww', '.w........w.'],
+  },
+  horloge: {
+    name: 'Horloge de bord', desc: 'Elle retarde un peu, mais toujours avec élégance.', kind: 'boutique', price: 90,
+    art: ['...yyyy...', '.wwwwwwww.', 'wwnnnnnnww', 'wnnndnnnnw', 'wnnndnnnnw', 'wnnnddrnnw', 'wwnnnnnnww', '.wwwwwwww.', '.wddddddw.', '.wddyyddw.', '.wddyyddw.', '.wddddddw.', 'wwwwwwwwww'],
+  },
+  parasol: {
+    name: 'Parasol rayé', desc: 'De l’ombre à emporter. Le sable n’est pas fourni.', kind: 'boutique', price: 60,
+    art: ['......rr......', '...rrnnrrnn...', '..rrnnnrrnnn..', '.rrrnnnrrrnnn.', 'rrrnnnnrrrnnnn', 'r..n..rr..n..n', '......ww......', '......ww......', '......ww......', '......ww......', '......ww......', '......ww......', '....kkkkkk....'],
+  },
+  aquarium: {
+    name: 'Aquarium', desc: 'Deux poissons de bois y tournent en rond. Très peu d’entretien.', kind: 'boutique', price: 110,
+    art: ['kkkkkkkkkkkk', 'kvvvvvvvvvvk', 'kvbbbbbbbbbk', 'kbbbbboobobk', 'kbgbbooooobk', 'kbgbbboobobk', 'kbggbbbbbbbk', 'kbbgyybbbgbk', 'kbggyyybbggk', 'kllllllllllk', 'kkkkkkkkkkkk', '.ww......ww.'],
+  },
+  globe: {
+    name: 'Globe terrestre', desc: 'L’île n’y figure pas. Quelqu’un l’a ajoutée au crayon.', kind: 'boutique', price: 100,
+    art: ['....yyyy..', '..bbbbggy.', '.bggbbgggy', '.bgggbbggy', 'bbggbbbbby', 'bbbgbbggby', '.bbbbgggy.', '.bbbbbgby.', '..bbbbyy..', '....yy....', '....ww....', '..wwwwww..'],
+  },
+  'lampe-meduse': {
+    name: 'Lampe méduse', desc: 'Elle flotte presque, et brille dès que la nuit tombe.', kind: 'boutique', price: 130, glow: true,
+    art: ['...qqqqqq...', '..qqnnqqqq..', '.qqnnqqqqqq.', '.qqqqqqqqqq.', 'pqqqqqqqqqqp', 'pppppppppppp', '.p.q.pp.q.p.', '.p.q.p..q.p.', '..p.q.p.q...', '..p.q.p..q..', '....q....q..', '.kkkkkkkkkk.'],
+  },
+  'tapis-vague': {
+    name: 'Tapis vague', desc: 'Marée haute dans le salon, mais les pieds au sec.', kind: 'boutique', price: 70, flat: true,
+    art: ['nnnnnnnnnnnnnn', 'nbbbbbbbbbbbbn', 'nbvvbbbvvbbbvn', 'nvbbvbvbbvbvbn', 'nbbbbvbbbbvbbn', 'nbvvbbbvvbbbvn', 'nvbbvbvbbvbvbn', 'nbbbbvbbbbvbbn', 'nbbbbbbbbbbbbn', 'nnnnnnnnnnnnnn'],
   },
 
   // --- Prix à gagner ---

@@ -31,6 +31,13 @@ export const HATS = [
   { id: 'bonnet', name: 'Bonnet à pompon' }, { id: 'casquette', name: 'Casquette' }, { id: 'fleur', name: 'Fleur' },
   { id: 'couronne', name: 'Couronne nacrée', unlock: 'gagne un concours de pêche' },
   { id: 'crabe', name: 'Chapeau crabe', unlock: 'gagne une course de crabes' },
+  { id: 'scaphandre', name: 'Casque de scaphandre', unlock: 'complète l’album du carnet' },
+  // price : en vente à la boutique, en perles (voir shop.js)
+  { id: 'marin', name: 'Bonnet de marin', unlock: 'boutique', price: 90 },
+  { id: 'chat', name: 'Oreilles de chat', unlock: 'boutique', price: 120 },
+  { id: 'champignon', name: 'Chapeau champignon', unlock: 'boutique', price: 140 },
+  { id: 'corsaire', name: 'Tricorne de corsaire', unlock: 'boutique', price: 160 },
+  { id: 'etoiles', name: 'Chapeau des étoiles', unlock: 'boutique', price: 200 },
 ];
 const EXTRAS = [
   { id: 'rien', name: 'Aucun' }, { id: 'lunettes', name: 'Lunettes rondes' },
@@ -126,7 +133,9 @@ export class LookEditor {
     if (locked.length) {
       const hint = document.createElement('p');
       hint.className = 'small-info';
-      hint.textContent = '🔒 ' + locked.map((h) => `${h.name} : ${h.unlock}`).join('. ') + '.';
+      const texts = locked.filter((h) => !h.price).map((h) => `${h.name} : ${h.unlock}`);
+      if (locked.some((h) => h.price)) texts.push('D’autres chapeaux sont en vente à la boutique');
+      hint.textContent = '🔒 ' + texts.join('. ') + '.';
       this.rowsEl.appendChild(hint);
     }
     this.preview();

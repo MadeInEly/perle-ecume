@@ -30,6 +30,9 @@ import { season, currentSeason, drawAir } from './seasons.js';
 import { isNight, isStarNight, nightKey, currentStar, drawStar, MAX_WISHES } from './stars.js';
 import { roomAt, roomEntry, WALLS, FLOORS } from './house.js';
 import { createEvents } from './events.js';
+import { challengesOfDay, dailyProgress, advance, challengesDone, discover, pagesToReward, known, ALBUM, DAILY_BONUS, QUEST_PEARLS, PAGE_PEARLS } from './challenges.js';
+import { Notebook } from './notebook.js';
+import { createShop } from './shop.js';
 import { audio, MAX_LEVEL } from './audio.js';
 import { lookFromProfile, saveProfile } from './look.js';
 import { saveGame, loadGame, deleteSave } from './save.js';
@@ -316,6 +319,7 @@ export async function startGame({ profile, net = null }) {
       return true;
     }
     audio.sfx('ramasse');
+    if (!ITEMS[id].furniture) track('ramasse');
     if (!online) {
       world.takeItem(x, y);
       ui.toast(`+1 ${ITEMS[id].name}`, id);
@@ -329,14 +333,89 @@ export async function startGame({ profile, net = null }) {
     net.takeItem(k, id).then((ok) => {
       if (!ok) {
         removeOne(id);
+        track('ramasse', -1);
         ui.toast('Oups, quelqu’un l’a ramassé avant toi !');
       }
     }).catch(() => {
       removeOne(id);
+      track('ramasse', -1);
       world.applyRemoteItem(k, id);
     });
     return true;
   }
+
+  // ---------- Défis du jour, perles et album ----------
+
+  function earnPearls(n, why) {
+    records.pearls = (records.pearls || 0) + n;
+    ui.toast(`${why} : +${n} perles`, 'perle');
+  }
+
+  /** Signale une action aux défis du jour (voir challenges.js). */
+  function track(kind, n = 1, key = null) {
+    const finished = advance(records, kind, n, key);
+    if (!finished) return;
+    if (n > 0 && kind !== 'pas') notebook.pulse();
+    if (!finished.length) return;
+    for (const c of finished) earnPearls(c.reward, 'Défi réussi');
+    audio.sfx('reussite');
+    const progress = dailyProgress(records);
+    if (!progress.bonus && challengesDone(records) === challengesOfDay().length) {
+      progress.bonus = true;
+      earnPearls(DAILY_BONUS, 'Les 3 défis du jour');
+      audio.sfx('fanfare');
+    }
+    notebook.pulse();
+    saveNow();
+  }
+
+  /** Note dans l'album ce qui passe par le sac. Au chargement, on le fait en silence. */
+  function updateAlbum(silent = false) {
+    const fresh = discover(records, inventory.slots.filter(Boolean).map((s) => s.id));
+    if (!silent) for (const id of fresh) ui.toast(`Album : ${ITEMS[id].name}`, id);
+    const pages = pagesToReward(records);
+    for (const page of pages) {
+      records.albumPaid = { ...records.albumPaid, [page.id]: true };
+      earnPearls(PAGE_PEARLS, `Page « ${page.name} » complète`);
+      audio.sfx('fanfare');
+    }
+    if (pages.length && Object.keys(records.albumPaid).length === ALBUM.length && unlockHat('scaphandre')) {
+      ui.toast('Album complet ! Le casque de scaphandre est à toi.');
+    }
+    if (pages.length) saveNow();
+  }
+
+  const notebook = new Notebook(ui.iconUrls, () => {
+    const progress = dailyProgress(records);
+    const quests = questProgress(records);
+    return {
+      pearls: records.pearls || 0,
+      challenges: challengesOfDay().map((c) => ({ ...c, n: progress.n[c.id] || 0 })),
+      bonus: progress.bonus,
+      villagers: npcs.map((n) => {
+        const q = questOf(n.def.id);
+        return { name: n.name, ask: q.ask, item: q.item, goal: q.n, have: Math.min(q.n, inventory.count(q.item)), done: !!quests.done[n.def.id] };
+      }),
+      questBonus: quests.bonus,
+      known: (id) => known(records, id),
+    };
+  }, () => input.press('notebook'));
+  ui.notebook = notebook;
+  document.getElementById('pearl-icon').src = ui.iconUrls.perle;
+
+  function openNotebook() {
+    if (claimQuestBonus()) return; // une carte au trésor attendait un peu de place dans le sac
+    notebook.show();
+  }
+
+  const shop = createShop({
+    ui, inventory, profile, unlockHat,
+    pearls: () => records.pearls || 0,
+    pay: (n) => { records.pearls -= n; },
+    hasHat: (id) => (profile.unlocked || []).includes(id),
+    wearHat: (id) => { profile.hat = id; applyLook(); },
+    save: () => saveNow(),
+  });
 
   function removeOne(id) {
     const i = inventory.slots.findIndex((s) => s && s.id === id);
@@ -361,6 +440,11 @@ export async function startGame({ profile, net = null }) {
         if (r.cancel) return;
         if (r.fail) { ui.toast(r.fail); return; }
         const def = FISH[r.fish];
+        if (r.size) {
+          track('peche');
+          track('peche-' + def.where);
+          if (r.size >= 35) track('gros-poisson');
+        }
         // Pendant un concours : on mesure, on relâche, et on repart vite
         if (r.size && events.onCatch(def, r.size)) {
           records.fish[r.fish] = Math.max(records.fish[r.fish] || 0, r.size);
@@ -383,6 +467,7 @@ export async function startGame({ profile, net = null }) {
   function startRicochet() {
     removeOne('galet');
     activity = new Ricochet(player, map, ui, (n) => {
+      if (n) track('ricochet', n);
       const lines = [n === 0 ? 'Plouf ! Le galet coule à pic.' : `${n} ricochet${n > 1 ? 's' : ''} !${n >= 8 ? ' Magnifique !' : ''}`];
       if (n > records.ricochet) {
         records.ricochet = n;
@@ -402,8 +487,12 @@ export async function startGame({ profile, net = null }) {
         if (!mine) { ui.toast('Quelqu’un l’a attrapé avant toi !'); return; }
         audio.sfx('reussite');
         const def = BUGS[bug.type];
+        track('insecte');
         const lines = [`Attrapé : ${def.name} !`, def.desc];
-        if (!keep(bug.type)) lines.push('Ton sac est plein : tu le laisses repartir.');
+        if (!keep(bug.type)) {
+          discover(records, [bug.type]);
+          lines.push('Ton sac est plein : tu le laisses repartir.');
+        }
         ui.showDialog(lines, 'Filet');
       }).catch(() => ui.toast('Connexion perdue… il s’est échappé.'));
     });
@@ -425,6 +514,7 @@ export async function startGame({ profile, net = null }) {
     ui.closeInventory();
     ui.toast('Planté ! Un petit coup d’arrosoir ?', id);
     audio.sfx('plante');
+    track('jardin');
   }
 
   /** Touche action sur une plante : récolter, arroser ou regarder. */
@@ -437,6 +527,7 @@ export async function startGame({ profile, net = null }) {
         const now = world.plantAt(x, y); // un ami a pu la récolter entre-temps
         if (now) world.setPlant(x, y, watered(now));
         ui.toast('Arrosé ! La terre est bien humide.');
+        track('jardin');
       });
       return;
     }
@@ -511,7 +602,7 @@ export async function startGame({ profile, net = null }) {
         action: () => {
           ui.closeMenu();
           activity = new Gesture(player, 'atelier', 1, drawCrafting, () => {
-            if (craft(inventory, id)) { audio.sfx('reussite'); ui.showDialog([`Et voilà : ${f.name} !`, f.desc], 'Atelier'); }
+            if (craft(inventory, id)) { audio.sfx('reussite'); track('fabrique'); ui.showDialog([`Et voilà : ${f.name} !`, f.desc], 'Atelier'); }
             else ui.showDialog('Ton sac est trop plein. Fais un peu de place et reviens !', 'Atelier');
           });
         },
@@ -528,11 +619,15 @@ export async function startGame({ profile, net = null }) {
   // ---------- Apparence ----------
 
   function openWardrobe() {
-    ui.openWardrobe(profile, () => player.setLook(lookFromProfile(profile)), () => {
-      profile.look = lookFromProfile(profile);
-      saveProfile(profile);
-      if (online) { net.profile.look = profile.look; net.sendState({ look: profile.look }); }
-    });
+    ui.openWardrobe(profile, () => player.setLook(lookFromProfile(profile)), applyLook);
+  }
+
+  /** Enregistre l'apparence choisie et la montre aux autres. */
+  function applyLook() {
+    profile.look = lookFromProfile(profile);
+    player.setLook(profile.look);
+    saveProfile(profile);
+    if (online) { net.profile.look = profile.look; net.sendState({ look: profile.look }); }
   }
 
   /** Débloque un chapeau. Renvoie faux si on l'avait déjà. */
@@ -627,7 +722,7 @@ export async function startGame({ profile, net = null }) {
   // ---------- Concours de pêche et course de crabes (voir events.js) ----------
 
   const events = createEvents({
-    ui, net, profile, inventory, uid: myUid, unlockHat,
+    ui, net, profile, inventory, uid: myUid, unlockHat, track: (kind) => track(kind),
     records: () => records,
     getActivity: () => activity,
     setActivity: (a) => { activity = a; },
@@ -695,6 +790,8 @@ export async function startGame({ profile, net = null }) {
     records.questsDone = (records.questsDone || 0) + 1;
     npc.body.emote = { id: 'coeur', until: performance.now() / 1000 + 2.5 };
     audio.sfx('reussite');
+    earnPearls(QUEST_PEARLS, 'Coup de main');
+    track('quete');
     ui.showDialog([q.thanks, `Tiens, c’est pour toi : ${rewardText(q.reward)} !`], npc.name, claimQuestBonus);
     saveNow();
   }
@@ -704,7 +801,7 @@ export async function startGame({ profile, net = null }) {
     const progress = questProgress(records);
     if (progress.bonus || !npcs.every((n) => progress.done[n.def.id])) return false;
     if (!inventory.exchange({}, { carte: 1 })) {
-      ui.showDialog('Une carte au trésor t’attend ! Fais de la place dans ton sac, puis ouvre « Quêtes du jour » dans le menu.');
+      ui.showDialog('Une carte au trésor t’attend ! Fais de la place dans ton sac, puis ouvre ton carnet.');
       return true;
     }
     progress.bonus = true;
@@ -712,25 +809,6 @@ export async function startGame({ profile, net = null }) {
     ui.showDialog(['Tu as aidé tout le monde aujourd’hui !', 'Pour te remercier, les habitants t’ont glissé une carte au trésor dans le sac. Ouvre-la vite !'], 'Quêtes du jour');
     saveNow();
     return true;
-  }
-
-  function openQuests() {
-    if (claimQuestBonus()) return;
-    const progress = questProgress(records);
-    const items = npcs.map((n) => {
-      const q = questOf(n.def.id);
-      const done = progress.done[n.def.id];
-      const have = Math.min(q.n, inventory.count(q.item));
-      return {
-        label: done ? `${n.name} : merci ! ✔` : `${n.name} : ${ITEMS[q.item].name} ${have}/${q.n}`,
-        icon: q.item,
-        disabled: done,
-        action: () => { ui.closeMenu(); ui.showDialog(q.ask, n.name); },
-      };
-    });
-    items.push({ label: progress.bonus ? 'Bonus reçu ✔' : 'Les 3 = une carte au trésor', icon: 'carte', disabled: true });
-    items.push({ label: '✖ Fermer', action: () => ui.closeMenu() });
-    ui.openMenu(items, 'Quêtes du jour');
   }
 
   // ---------- Objectif commun : le phare ----------
@@ -916,6 +994,7 @@ export async function startGame({ profile, net = null }) {
     const npc = npcs.find((n) => n.occupies(x, y));
     if (npc) {
       const lines = npc.talk(player);
+      track('parle', 1, npc.def.id);
       // Première rencontre avec Capucine : elle offre de quoi commencer un jardin
       if (npc.def.id === 'capucine' && !records.graines
         && inventory.exchange({}, { 'graine-carotte': 2, 'graine-tulipe': 2 })) {
@@ -958,6 +1037,7 @@ export async function startGame({ profile, net = null }) {
     if (obj === 'tree' || obj === 'palm') {
       const dropped = world.shakeTree(x, y, (tx, ty) => !anyoneAt(tx, ty));
       audio.sfx('feuilles');
+      track('arbre', 1, `${x}-${y}`);
       if (dropped.length) audio.sfx('fruit');
       return;
     }
@@ -966,6 +1046,7 @@ export async function startGame({ profile, net = null }) {
     const b = map.buildingAt(x, y);
     if (b && b.type === 'project') { openProject(); return; }
     if (b && b.id === 'maison') { openHome(); return; }
+    if (b && b.type === 'shop') { shop.open(); return; }
     if (map.groundAt(x, y) === 'wall') { openDecor(); return; }
     if (b && b.owner) {
       const owner = npcs.find((n) => n.def.id === b.owner);
@@ -1021,6 +1102,7 @@ export async function startGame({ profile, net = null }) {
       return;
     }
     world.placeItem(spot.x, spot.y, s.id);
+    if (!ITEMS[s.id].furniture) track('ramasse', -1); // reposer puis reprendre ne compte pas
     audio.sfx('pose');
     inventory.removeAt(i, 1);
     ui.refreshInventory();
@@ -1082,7 +1164,7 @@ export async function startGame({ profile, net = null }) {
 
   function openMainMenu() {
     const items = [...events.menuItems(), { label: '🎒 Mon sac', action: () => { ui.closeMenu(); openInventory(); } }];
-    items.push({ label: '📜 Quêtes du jour', action: () => { ui.closeMenu(); openQuests(); } });
+    items.push({ label: '📖 Carnet et défis', action: () => { ui.closeMenu(); openNotebook(); } });
     items.push({ label: '👕 Mon apparence', action: () => { ui.closeMenu(); openWardrobe(); } });
     items.push({ label: '😊 Émotes', action: () => { ui.closeMenu(); openEmoteMenu(); } });
     if (online) {
@@ -1195,6 +1277,7 @@ export async function startGame({ profile, net = null }) {
     lastStep = player.stepParity;
     const ground = map.groundAt(player.toX, player.toY);
     const sound = { sand: 'sable', path: 'chemin', dock: 'bois', bridge: 'bois', grass: 'herbe', flowers: 'herbe' }[ground] || 'bois';
+    track('pas');
     audio.sfx('pas-' + (sound === 'herbe' && season().snow ? 'neige' : sound));
   }
 
@@ -1203,15 +1286,17 @@ export async function startGame({ profile, net = null }) {
       ? [
           'Glisse ton pouce sur la croix pour marcher. Un appui bref te fait juste te tourner.',
           'A : parler, ramasser, utiliser ce qui est devant toi. B maintenu : courir.',
-          '🎒 : ton sac. 😊 : émotes.' + (online ? ' 💬 : écrire à tes amis.' : '') + ' ☰ : menu.',
+          'L’onglet 📖, à droite : ton carnet. 🎒 : ton sac. 😊 : émotes.' + (online ? ' 💬 : écrire à tes amis.' : '') + ' ☰ : menu.',
         ]
       : [
           'Flèches ou ZQSD pour marcher. Un appui bref te fait juste te tourner.',
           'Espace ou E : parler, ramasser, utiliser ce qui est devant toi. Maj maintenue : courir.',
-          'I : ton sac. Touches 1 à 6 : émotes.' + (online ? ' T : écrire à tes amis.' : '') + ' Échap ou M : menu.',
+          'J ou l’onglet 📖 : ton carnet. I : ton sac. Touches 1 à 6 : émotes.' + (online ? ' T : écrire à tes amis.' : '') + ' Échap ou M : menu.',
         ];
     const topics = [
       ['🎮 Contrôles', controls],
+      ['📖 Carnet et perles', ['L’onglet 📖, sur le côté, montre les défis du jour, les demandes des habitants et ton album.', 'Chaque défi réussi rapporte des perles, et les trois ensemble, un bonus. De nouveaux défis arrivent à minuit.']],
+      ['🛍️ Boutique', ['De l’autre côté de la rivière, « Le Coquillage » vend des graines, des chapeaux et des meubles contre tes perles. La vitrine change chaque jour.']],
       ['🎣 Pêche', ['Face à l’eau, lance ta ligne. Attends que le bouchon plonge (!), puis réagis vite.', 'La mer et la rivière n’ont pas les mêmes poissons, et ils changent selon l’heure et le mois.']],
       ['🏆 Concours et courses', ['Près du ponton, un panneau lance un concours de pêche de 2 minutes : les centimètres de tes prises s’additionnent.', 'Sur la plage sud-ouest, un autre panneau lance une course de crabes. Appuie dans la zone verte pour encourager le tien.', 'On y gagne des coupes, et deux chapeaux !']],
       ['👕 Apparence', ['Change de coiffure, de tenue ou de chapeau quand tu veux, dans le menu.']],
@@ -1248,6 +1333,7 @@ export async function startGame({ profile, net = null }) {
   let infoTimer = 0;
   let starTimer = 1;
   let soundTimer = 0;
+  let bookTimer = 1;
 
   function update(dt) {
     ui.update(dt);
@@ -1274,6 +1360,8 @@ export async function startGame({ profile, net = null }) {
     events.update(dt);
     soundTimer -= dt;
     if (soundTimer <= 0) { soundTimer = 0.5; updateSoundScene(); }
+    bookTimer -= dt;
+    if (bookTimer <= 0) { bookTimer = 1; updateAlbum(); if (!notebook.open) notebook.refresh(); }
     if (fade > 0) fade -= dt * 2.5;
     starTimer -= dt;
     if (starTimer <= 0 && !ui.busy && !activity) { starTimer = 1; updateStars(); }
@@ -1300,6 +1388,7 @@ export async function startGame({ profile, net = null }) {
 
     if (input.consume('menu')) { openMainMenu(); return; }
     if (input.consume('inventory')) { openInventory(); return; }
+    if (input.consume('notebook')) { openNotebook(); return; }
     if (input.consume('emoteMenu')) { openEmoteMenu(); return; }
     if (input.consume('chat')) { openChat(); return; }
     for (let i = 0; i < EMOTES.length; i++) if (input.consume('emote' + (i + 1))) doEmote(EMOTES[i].id);
@@ -1443,6 +1532,7 @@ export async function startGame({ profile, net = null }) {
   } else {
     ui.toast('Bon retour sur l’île !');
   }
+  updateAlbum(true);
   if (records.season !== currentSeason()) {
     records.season = currentSeason();
     ui.toast(`${season().icon} ${season().hello}`);

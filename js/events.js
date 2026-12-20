@@ -42,7 +42,7 @@ function rivalCatches(id) {
 
 /**
  * @param g accès au jeu : { ui, net, uid, profile, player, inventory, records(), toastEmote(id),
- *          getActivity(), setActivity(a), save(), unlockHat(id) }
+ *          getActivity(), setActivity(a), save(), unlockHat(id), track(action) }
  */
 export function createEvents(g) {
   const { ui, net, inventory } = g;
@@ -164,6 +164,7 @@ export function createEvents(g) {
       ui.toast(`🎣 Fin du concours : ${rows[0].name} gagne avec ${rows[0].cm} cm !`);
       return;
     }
+    g.track('evenement');
     const won = rows[0].me;
     const rank = rows.findIndex((r) => r.me) + 1;
     const lines = [podium, won ? 'Tu remportes le concours ! Toute l’île t’applaudit.' : `Tu finis à la ${rank}e place, avec ${mine.cm} cm. Bien joué !`];
@@ -272,6 +273,7 @@ export function createEvents(g) {
     const lines = [rows.map((r, i) => `${i + 1}. ${r.name} : ${time(r.time)}`).join('\n')];
     const mine = rows.find((r) => r.me);
     if (mine.time < 900) {
+      g.track('evenement');
       const records = g.records();
       lines.push(won ? 'Ton crabe gagne la course ! Il fait un petit tour d’honneur, en travers.' : `${rank}e place ! Ton crabe n’a pas démérité.`);
       if (!records.raceBest || mine.time < records.raceBest) {
